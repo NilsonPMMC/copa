@@ -1,0 +1,33 @@
+# Arquivo de Segredos (O MAIS IMPORTANTE)
+# Nunca envie suas senhas e chaves de API para o repositório.
+.env
+
+# Ambiente Virtual
+# Cada desenvolvedor cria o seu, não faz parte do código do projeto.
+venv/
+
+# Banco de Dados de Desenvolvimento
+# O banco de produção é o PostgreSQL, este é apenas para testes locais.
+db.sqlite3
+
+# Arquivos Gerados pelo Django
+# São criados quando você roda o servidor ou comandos.
+staticfiles/
+media/
+
+# Cache do Python
+# Arquivos temporários que o Python cria para acelerar a execução.
+__pycache__/
+*.pyc
+
+# Logs
+# Arquivos de log não devem ir para o repositório.
+*.log
+
+# Arquivos de IDEs e Editores de Código Comuns
+.vscode/
+.idea/
+
+# Arquivos de Sistema Operacional
+.DS_Store
+Thumbs.db
