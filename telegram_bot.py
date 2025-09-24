@@ -2,6 +2,8 @@
 
 import asyncio
 import requests
+from io import BytesIO
+from functools import wraps
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (Application, CommandHandler, MessageHandler, filters,
                           ContextTypes, ConversationHandler, CallbackQueryHandler)
@@ -11,7 +13,7 @@ import os
 
 # --- CONFIGURAÇÃO ---
 TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN")
-AUTHORIZED_USER_IDS = []
+AUTHORIZED_USER_IDS = [8314079126, 7963066890, 7587992384]
 ESCOLHENDO_ITEM, CONFIRMANDO_CRIACAO, ASSOCIANDO_FOTO = range(3)
 
 def restricted(func):
@@ -28,19 +30,18 @@ def restricted(func):
         return await func(update, context, *args, **kwargs)
     return wrapped
 
+@restricted
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Handler para o comando /start."""
-    user_id = update.effective_user.id
-    if user_id in AUTHORIZED_USER_IDS:
-        await update.message.reply_text('Olá! Sou seu assistente de inventário. Envie um comando ou uma foto para começar.')
-    else:
-        await update.message.reply_text('Bem-vindo. Este é um assistente de inventário privado.')
+    await update.message.reply_text('Olá! Sou seu assistente de inventário. Envie um comando ou uma foto para começar.')
 
+@restricted
 async def get_my_id(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Envia de volta o ID do Telegram do usuário."""
     user_id = update.effective_user.id
     await update.message.reply_text(f"O seu ID de usuário do Telegram é: `{user_id}`", parse_mode='MarkdownV2')
 
+@restricted
 async def handle_text_entry(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Ponto de entrada para comandos de texto."""
     texto_usuario = update.message.text
@@ -58,6 +59,29 @@ async def handle_text_entry(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         await update.message.reply_text(resultado_logica['mensagem'])
         return ConversationHandler.END
     
+    elif resultado_logica['status'] == 'gerar_arquivo':
+        await context.bot.send_chat_action(chat_id=update.effective_chat.id, action='upload_document')
+        await update.message.reply_text("Gerando seu relatório... por favor, aguarde.")
+        
+        try:
+            response = requests.get(resultado_logica['url'])
+            response.raise_for_status()
+            
+            # Usa BytesIO para tratar o conteúdo do arquivo em memória
+            arquivo_excel = BytesIO(response.content)
+            arquivo_excel.name = resultado_logica['filename']
+            
+            await context.bot.send_document(
+                chat_id=update.effective_chat.id,
+                document=arquivo_excel,
+                filename=resultado_logica['filename']
+            )
+        except requests.exceptions.RequestException as e:
+            print(f"❌ Erro ao baixar o relatório: {e}")
+            await update.message.reply_text("Desculpe, não consegui baixar o relatório do sistema.")
+            
+        return ConversationHandler.END
+
     elif resultado_logica['status'] == 'precisa_criar':
         keyboard = [
             [
@@ -82,6 +106,7 @@ async def handle_text_entry(update: Update, context: ContextTypes.DEFAULT_TYPE) 
 
     return ConversationHandler.END
 
+@restricted
 async def handle_photo_entry(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Ponto de entrada para quando uma foto é recebida."""
     photo_file = update.message.photo[-1]
@@ -184,16 +209,15 @@ def main() -> None:
             MessageHandler(filters.PHOTO, handle_photo_entry)
         ],
         states={
-            # Agora os estados esperam por cliques em botões (CallbackQueryHandler)
             ESCOLHENDO_ITEM: [CallbackQueryHandler(handle_escolha_button)],
             CONFIRMANDO_CRIACAO: [CallbackQueryHandler(handle_criacao_button)],
-            # O estado de associar foto continua esperando por texto
             ASSOCIANDO_FOTO: [MessageHandler(filters.TEXT & ~filters.COMMAND, handle_photo_association)],
         },
         fallbacks=[CommandHandler("cancelar", cancel)],
     )
     
     application.add_handler(CommandHandler("start", start))
+    application.add_handler(CommandHandler("get_my_id", get_my_id))
     application.add_handler(conv_handler)
     
     print("✅ Bot iniciado. Escutando por mensagens...")

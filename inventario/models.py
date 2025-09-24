@@ -82,7 +82,7 @@ class Emprestimo(models.Model):
         return self.quantidade_emprestada - self.quantidade_devolvida
 
     def __str__(self):
-        return f"Empréstimo de {self.quantidade}x {self.item.nome} para {self.responsavel} ({self.status})"
+        return f"Empréstimo de {self.quantidade_emprestada}x {self.item.nome} para {self.responsavel} ({self.status})"
 
     class Meta:
         verbose_name = "Empréstimo"

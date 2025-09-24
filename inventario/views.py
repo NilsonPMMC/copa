@@ -9,6 +9,7 @@ import datetime
 from rest_framework import viewsets, filters, status
 from rest_framework.response import Response
 from rest_framework.decorators import action
+from django.views.generic import TemplateView
 from django.utils import timezone
 from django.db import transaction
 from .models import ItemInventario, Movimentacao, Emprestimo
@@ -228,3 +229,6 @@ class RelatorioEstoqueExcelView(APIView):
         )
         response['Content-Disposition'] = f'attachment; filename="inventario_copa_{data_atual}.xlsx"'
         return response
+
+class HomePageView(TemplateView):
+    template_name = "index.html"
